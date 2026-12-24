@@ -45,7 +45,7 @@ test("event search, category filter, archive and details",async({page})=>{
   await expect(page.getByRole("heading",{name:"The event archive is waiting for club records"})).toBeVisible();
 });
 
-test("roadmap views, FAQ and unavailable backend forms",async({page})=>{
+test("roadmap views, FAQ and public forms",async({page})=>{
   await page.goto("/indradhanush");
   await expect(page.locator(".timeline-row")).toHaveCount(6);
   await page.getByRole("button",{name:"Month view"}).click();
@@ -54,7 +54,7 @@ test("roadmap views, FAQ and unavailable backend forms",async({page})=>{
   await page.getByText("Do I need to be a good speaker already?",{exact:true}).click();
   await expect(page.getByText("No. You can start",{exact:false})).toBeVisible();
   await page.goto("/ideas");
-  await expect(page.getByRole("button",{name:"Submission unavailable"})).toBeDisabled();
+  await expect(page.getByRole("button",{name:"Submit idea"})).toBeEnabled();
   await page.goto("/core");
-  await expect(page.getByRole("button",{name:"Sign-in unavailable"})).toBeDisabled();
+  await expect(page.getByRole("heading",{name:"Core team access"})).toBeVisible();
 });

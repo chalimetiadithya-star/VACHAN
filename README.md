@@ -1,6 +1,6 @@
 # Vachan — The Speakers’ Club of KMIT
 
-Phase 4 of the Vachan digital club platform. The public frontend is implemented in Next.js and TypeScript with a mobile-first black, white and gold visual identity. It includes both original club logos, dark and light themes, and the supplied Indradhanush projected plan.
+Phase 5 of the Vachan digital club platform. The public frontend is implemented in Next.js and TypeScript with a mobile-first black, white and gold visual identity. It includes both original club logos, dark and light themes, and the supplied Indradhanush projected plan.
 
 ## Run locally
 
@@ -17,14 +17,14 @@ Visit http://localhost:3000. The development wrapper supports both standard Next
 
 | Technology | Role |
 | --- | --- |
-| Next.js App Router | Page routing, server rendering and future API endpoints |
+| Next.js App Router | Page routing, server rendering and API endpoints |
 | React | Reusable components and interactive filters, menu and theme |
 | TypeScript | Types and safer code |
 | Tailwind CSS v4 + regular CSS | Layout utilities, responsive styles and theme tokens |
 | Fontsource | Self-hosted Inter and Playfair Display fonts |
 | Lucide | Accessible interface icons |
 | Playwright | Cross-viewport and interaction regression tests |
-| PostgreSQL and Supabase (planned) | Persistent data, backend and file storage |
+| PostgreSQL and Supabase | Persistent data and backend (file storage planned) |
 | Vercel (planned) | Free-tier deployment |
 
 ## Where to look
@@ -39,6 +39,8 @@ Visit http://localhost:3000. The development wrapper supports both standard Next
 ## Verify
 
 ```bash
+npm run test:db
+npm run test:api
 npm run typecheck
 npm run build
 npx playwright install chromium
@@ -52,10 +54,13 @@ Playwright checks 20 public routes at 360, 390, 768, 1024, 1440 and 1920 pixels,
 - Public website and navigation, projected event archive, individual event pages, roadmap timeline and month view, about, team, legacy, gallery, first-year corner, Idea Box, contact and announcements are implemented.
 - The month view intentionally displays dates as pending because only projected months were supplied.
 - No fictional team names, past event dates, participant counts or event photos have been added.
-- Registration, idea submission, core authentication, private dashboards, content editing and uploads are intentionally unavailable until secure backend implementation. No real credentials or form data should be entered during this phase.
-- No Supabase instance, hosted environment, paid resource or public deployment has been provisioned. Deployment will use the agreed zero-cost approach subject to provider free-tier limits.
-- Student/member browsing is public and does not require sign-in. The future core team will use a shared password and an unverified name label, so its access model is a shared administrator group.
+- Registration, Idea Box tracking, core session authentication and administrative API operations are implemented. The connected Supabase project has the migration applied; the running website still needs server-only environment variables before it can use it. Events remain closed until approved dates and capacities are configured.
+- Student/member browsing remains public without login. Core members share an administrator password and select an unverified name label.
+- Private management UI, editable public content, custom event questions, media and document uploads, and deployment are upcoming.
+- No paid resources or public website deployments were created.
+
+Read [Phase 5 setup and verification](docs/PHASE5.md) for the database structure, security model and environment configuration.
 
 ## Next phase
 
-Implement the PostgreSQL schema and server-side API layer, core authentication with securely hashed shared secret and server-managed sessions, RLS/authorization, validated registration with capacity enforcement, and private storage. Do not add service secrets to source control.
+Build the responsive core dashboard, registration lists and CSV export, idea review interface, event configuration and content/media management using the Phase 5 backend. Never add service secrets to source control.
