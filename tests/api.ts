@@ -2,6 +2,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 import { scryptSync } from "node:crypto";
 import assert from "node:assert/strict";
+import sharp from "sharp";
 import { NextRequest } from "next/server";
 import { POST } from "../app/api/[action]/route";
 async function main() {
@@ -13,6 +14,12 @@ async function main() {
     );
     await db.exec(
       readFileSync("supabase/migrations/202612250001_vachan.sql", "utf8"),
+    );
+    await db.exec(
+      readFileSync(
+        "supabase/migrations/202612250002_core_dashboard.sql",
+        "utf8",
+      ),
     );
     await db.exec("set role service_role");
     const salt = "00".repeat(16),
@@ -137,6 +144,174 @@ async function main() {
       (await call("participants", { slug: "jeopardy" }, cookie)).data
         .participants.length,
       1,
+    );
+    assert.equal((await call("dashboard", {})).status, 401);
+    const dash = (await call("dashboard", {}, cookie)).data;
+    assert.equal(dash.events.length, 8);
+    assert.equal(dash.colleges, 1);
+    assert.equal(dash.registrations, 1);
+    const event = {
+      slug: "phase6-synthetic",
+      content: {
+        name: "Synthetic event",
+        month: "December",
+        category: "Debate",
+        description: "A test",
+        skills: [],
+        color: "#d4af37",
+      },
+      status: "projected",
+      eventDate: null,
+      venue: "Test venue",
+      questions: [
+        {
+          id: "b1dcae09-3acd-4b46-9b34-123456789abc",
+          label: "Team name",
+          required: true,
+        },
+      ],
+      accepting: true,
+      deadline: new Date(Date.now() + 86400000).toISOString(),
+      capacity: 1,
+    };
+    assert.equal((await call("saveEvent", event)).status, 401);
+    assert.equal((await call("saveEvent", event, cookie)).status, 200);
+    assert.equal(
+      (await call("availability", { slug: event.slug })).data.questions.length,
+      1,
+    );
+    const newP = { ...p, slug: event.slug };
+    assert.equal((await call("register", newP)).status, 400);
+    const answer = { [event.questions[0].id]: "Test Team" };
+    const reg = await call("register", { ...newP, answers: answer });
+    assert.equal(reg.status, 201);
+    const found = (
+      await call(
+        "participants",
+        { slug: event.slug, query: "example college", filter: "active" },
+        cookie,
+      )
+    ).data.participants;
+    assert.equal(found[0].answers[0].answer, "Test Team");
+    assert.equal(
+      (
+        await call(
+          "participantUpdate",
+          { id: reg.data.id, operation: "attend" },
+          cookie,
+        )
+      ).status,
+      200,
+    );
+    assert.equal(
+      (
+        await call(
+          "participants",
+          { slug: event.slug, filter: "attended" },
+          cookie,
+        )
+      ).data.participants.length,
+      1,
+    );
+    assert.equal(
+      (
+        await call(
+          "participantUpdate",
+          { id: reg.data.id, operation: "cancel" },
+          cookie,
+        )
+      ).status,
+      200,
+    );
+    assert.equal(
+      (await call("register", { ...newP, answers: answer })).status,
+      201,
+    );
+    assert.equal(
+      (await call("archiveEvent", { slug: event.slug, archived: true }, cookie))
+        .status,
+      200,
+    );
+    assert.equal(
+      (await call("availability", { slug: event.slug })).data.open,
+      false,
+    );
+    const rpc = async (op: string, payload: object = {}) =>
+      (
+        await db.query<{ result: any }>(
+          "select public.vachan_api($1,$2) result",
+          [op, JSON.stringify(payload)],
+        )
+      ).rows[0].result;
+    assert.equal(
+      (await rpc("publicData")).events.some((e: any) => e.slug === event.slug),
+      false,
+    );
+    assert.equal(
+      (
+        await call(
+          "saveContent",
+          { kind: "album", title: "Test album", body: "Synthetic" },
+          cookie,
+        )
+      ).status,
+      200,
+    );
+    const album = (await rpc("publicData")).content.find(
+      (c: any) => c.kind === "album",
+    );
+    const img = await sharp({
+      create: { width: 8, height: 8, channels: 3, background: "#d4af37" },
+    })
+      .png()
+      .toBuffer();
+    assert.equal(
+      (
+        await call("uploadImage", {
+          album: album.id,
+          caption: "Test",
+          data: img.toString("base64"),
+        })
+      ).status,
+      401,
+    );
+    const upload = await call(
+      "uploadImage",
+      { album: album.id, caption: "Test", data: img.toString("base64") },
+      cookie,
+    );
+    assert.equal(upload.status, 200);
+    assert.equal(
+      (
+        await sharp(
+          Buffer.from(
+            (await rpc("image", { id: upload.data.id })).data,
+            "base64",
+          ),
+        ).metadata()
+      ).format,
+      "jpeg",
+    );
+    assert.equal(
+      (await call("deleteContent", { id: album.id }, cookie)).status,
+      200,
+    );
+    assert.equal((await rpc("image", { id: upload.data.id })).data, null);
+    assert.equal(
+      (
+        await call(
+          "saveContent",
+          { kind: "announcement", title: "Example", body: "Test" },
+          cookie,
+        )
+      ).status,
+      200,
+    );
+    assert.equal((await rpc("publicData")).content[0].title, "Example");
+    assert.equal(
+      (await call("review", { id: list[0].id, status: "Submitted" }, cookie))
+        .status,
+      200,
     );
     assert.equal((await call("logout", {}, cookie)).status, 200);
     assert.equal((await call("session", {}, cookie)).status, 401);

@@ -24,14 +24,14 @@ Visit http://localhost:3000. The development wrapper supports both standard Next
 | Fontsource | Self-hosted Inter and Playfair Display fonts |
 | Lucide | Accessible interface icons |
 | Playwright | Cross-viewport and interaction regression tests |
-| PostgreSQL and Supabase | Persistent data and backend (file storage planned) |
+| PostgreSQL and Supabase | Persistent data, compressed public media and backend |
 | Vercel (planned) | Free-tier deployment |
 
 ## Where to look
 
 - `app/` — route-based public pages; each directory contains its own page.
 - `components/` — reusable header, footer, theme control, event cards, filters, roadmap and interface primitives.
-- `lib/content.ts` — supplied event data, navigation and official Instagram URL. Later replaced by database-backed content.
+- `lib/content.ts` — supplied event data, navigation and official Instagram URL. Fallback content; dynamic pages use database-backed public content.
 - `app/globals.css` — color variables, typography, responsive layouts, motion and accessibility.
 - `public/logos/` — supplied official logos, unchanged.
 - `tests/frontend.spec.ts` — six viewport-width checks plus interactions.
@@ -56,11 +56,11 @@ Playwright checks 20 public routes at 360, 390, 768, 1024, 1440 and 1920 pixels,
 - No fictional team names, past event dates, participant counts or event photos have been added.
 - Registration, Idea Box tracking, core session authentication and administrative API operations are implemented. The connected Supabase project has the migration applied; the running website still needs server-only environment variables before it can use it. Events remain closed until approved dates and capacities are configured.
 - Student/member browsing remains public without login. Core members share an administrator password and select an unverified name label.
-- Private management UI, editable public content, custom event questions, media and document uploads, and deployment are upcoming.
+- The core dashboard now supports event editing, custom questions, participant operations, CSV export, idea review, editable public content, and compressed public media. Private report/document storage and deployment remain upcoming.
 - No paid resources or public website deployments were created.
 
 Read [Phase 5 setup and verification](docs/PHASE5.md) for the database structure, security model and environment configuration.
 
 ## Next phase
 
-Build the responsive core dashboard, registration lists and CSV export, idea review interface, event configuration and content/media management using the Phase 5 backend. Never add service secrets to source control.
+Phase 7: full multi-device integration testing and security review; Phase 8: runtime setup and deployment. See [Phase 6 dashboard and setup](docs/PHASE6.md). Never add service secrets to source control.

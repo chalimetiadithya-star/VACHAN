@@ -9,6 +9,9 @@ try {
   await db.exec(
     readFileSync("supabase/migrations/202612250001_vachan.sql", "utf8"),
   );
+  await db.exec(
+    readFileSync("supabase/migrations/202612250002_core_dashboard.sql", "utf8"),
+  );
   await db.exec("set role service_role");
   const run = async (op, p = {}) =>
     (

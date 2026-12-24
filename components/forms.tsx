@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
-async function send(action: string, data: object = {}) {
+export async function send(action: string, data: object = {}) {
   try {
     return await (
       await fetch("/api/" + action, {
@@ -40,6 +40,15 @@ function Form({
         const form = e.currentTarget;
         const data = await send(action, {
           ...Object.fromEntries(new FormData(form)),
+          ...(action === "register"
+            ? {
+                answers: Object.fromEntries(
+                  [...new FormData(form)]
+                    .filter(([key]) => key.startsWith("question-"))
+                    .map(([key, value]) => [key.slice(9), value]),
+                ),
+              }
+            : {}),
           ...extra,
         });
         setBusy(false);
@@ -65,7 +74,12 @@ function Form({
   );
 }
 export function Registration({ slug }: { slug: string }) {
-  const [state, set] = useState({ open: false, error: "", deadline: "" });
+  const [state, set] = useState<{
+    open: boolean;
+    error?: string;
+    deadline: string;
+    questions?: { id: string; label: string; required: boolean }[];
+  }>({ open: false, error: "", deadline: "" });
   const [id, save] = useState("");
   useEffect(() => {
     let live = true;
@@ -137,6 +151,17 @@ export function Registration({ slug }: { slug: string }) {
             required
           />
         </label>
+        {state.questions?.map((q) => (
+          <label key={q.id}>
+            {q.label}
+            {q.required ? " *" : ""}
+            <input
+              name={"question-" + q.id}
+              maxLength={500}
+              required={q.required}
+            />
+          </label>
+        ))}
       </Form>
     </>
   );
@@ -187,7 +212,14 @@ export function IdeasForm({ types }: { types: string[] }) {
       <Form
         action="track"
         label="Check status"
-        done={(d) => "Status · " + d.status}
+        done={(d) =>
+          "Status · " +
+          (d.status === "Submitted"
+            ? "Pending"
+            : d.status === "Approved"
+              ? "Accepted"
+              : d.status)
+        }
       >
         <label>
           Private tracking code
@@ -208,6 +240,9 @@ export function CoreForm({ names }: { names: string[] }) {
     return (
       <>
         <p>Signed in as {session.member} · shared account</p>
+        <Link className="button button-gold" href="/core/dashboard">
+          Open dashboard
+        </Link>
         <p>
           {session.registrations} registrations · {session.ideas} ideas
         </p>
@@ -227,7 +262,7 @@ export function CoreForm({ names }: { names: string[] }) {
       action="login"
       label="Sign in"
       done={() => {
-        location.reload();
+        location.assign("/core/dashboard");
         return "Signed in";
       }}
     >

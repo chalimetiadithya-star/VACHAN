@@ -2,10 +2,32 @@ import { NextRequest, NextResponse } from "next/server";
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { z } from "zod";
-import { events } from "@/lib/content";
+import { categories } from "@/lib/content";
+import sharp from "sharp";
 const hash = (v: string) => createHash("sha256").update(v).digest("hex");
 const text = (max: number) => z.string().trim().min(1).max(max);
-const slug = text(80).refine((s) => events.some((e) => e.slug === s));
+const slug = z
+  .string()
+  .min(1)
+  .max(80)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+const date = z.iso.datetime({ offset: true }).nullable();
+const protectedActions = new Set([
+  "session",
+  "logout",
+  "participants",
+  "review",
+  "listIdeas",
+  "eventSettings",
+  "dashboard",
+  "saveEvent",
+  "archiveEvent",
+  "participantUpdate",
+  "saveContent",
+  "deleteContent",
+  "uploadImage",
+  "deleteImage",
+]);
 const code = z.string().regex(/^[a-f0-9]{48}$/);
 const offset = z.number().int().min(0).max(100000).optional();
 const schema = {
@@ -16,6 +38,7 @@ const schema = {
     college: text(160),
     email: z.email().max(254),
     phone: z.string().regex(/^\+?[0-9]{7,15}$/),
+    answers: z.record(z.string().max(80), z.string().max(500)).optional(),
   }),
   ideas: z.object({
     title: text(120),
@@ -34,7 +57,69 @@ const schema = {
   login: z.object({ member: text(100), password: z.string().min(1).max(256) }),
   session: z.object({}),
   logout: z.object({}),
-  participants: z.object({ slug, offset }),
+  participants: z.object({
+    slug,
+    offset,
+    query: z.string().max(160).optional(),
+    filter: z.enum(["all", "active", "attended", "cancelled"]).optional(),
+  }),
+  dashboard: z.object({}),
+  saveEvent: z
+    .object({
+      slug,
+      content: z.object({
+        name: text(120),
+        month: text(40),
+        category: z.enum(categories),
+        description: text(3000),
+        skills: z.array(text(60)).max(8),
+        color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+        alternate: z.boolean().optional(),
+      }),
+      status: z.enum(["projected", "completed"]),
+      eventDate: date,
+      venue: z.string().max(160),
+      questions: z
+        .array(
+          z.object({ id: z.uuid(), label: text(120), required: z.boolean() }),
+        )
+        .max(8)
+        .refine((q) => new Set(q.map((x) => x.id)).size === q.length),
+      accepting: z.boolean(),
+      deadline: date,
+      capacity: z.number().int().min(1).max(10000).nullable(),
+    })
+    .refine(
+      (p) =>
+        !p.accepting ||
+        (p.status !== "completed" &&
+          p.deadline !== null &&
+          p.capacity !== null),
+    ),
+  archiveEvent: z.object({ slug, archived: z.boolean() }),
+  participantUpdate: z.object({
+    id: z.uuid(),
+    operation: z.enum(["attend", "unattend", "cancel"]),
+  }),
+  saveContent: z.object({
+    id: z.uuid().optional(),
+    kind: z.enum(["announcement", "team", "achievement", "album"]),
+    title: text(160),
+    body: z.string().trim().max(3000),
+  }),
+  deleteContent: z.object({ id: z.uuid() }),
+  uploadImage: z
+    .object({
+      event: slug.optional(),
+      album: z.uuid().optional(),
+      caption: z.string().trim().max(160),
+      data: z
+        .string()
+        .max(1800000)
+        .regex(/^[A-Za-z0-9+/]+={0,2}$/),
+    })
+    .refine((p) => !!p.event !== !!p.album),
+  deleteImage: z.object({ id: z.uuid() }),
   listIdeas: z.object({ offset }),
   eventSettings: z
     .object({
@@ -49,6 +134,7 @@ const schema = {
   review: z.object({
     id: z.uuid(),
     status: z.enum([
+      "Submitted",
       "Under Review",
       "Approved",
       "Rejected",
@@ -84,7 +170,8 @@ export async function POST(
   } = process.env;
   if (!url || !key)
     return reply({ error: "Club services are awaiting configuration." }, 503);
-  if (Number(req.headers.get("content-length")) > 20000)
+  const maxBody = action === "uploadImage" ? 1850000 : 20000;
+  if (Number(req.headers.get("content-length")) > maxBody)
     return reply({ error: "Request too large" }, 413);
   let raw: unknown;
   try {
@@ -96,7 +183,7 @@ export async function POST(
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > 20000) {
+      if (size > maxBody) {
         await reader.cancel();
         return reply({ error: "Request too large" }, 413);
       }
@@ -134,7 +221,7 @@ export async function POST(
       !(
         await db("limit", {
           bucket: hash(action + ":" + ip + ":" + key),
-          max: action === "login" ? 8 : 30,
+          max: action === "login" ? 8 : protectedActions.has(action) ? 300 : 30,
         })
       ).allowed
     )
@@ -173,28 +260,61 @@ export async function POST(
       });
       return response;
     }
-    if (
-      [
-        "session",
-        "logout",
-        "participants",
-        "review",
-        "listIdeas",
-        "eventSettings",
-      ].includes(action)
-    ) {
+    if (protectedActions.has(action)) {
       const cookie = req.cookies.get("vachan")?.value;
       if (!cookie || !secret) return reply({ error: "Sign in required." }, 401);
+      if (action === "uploadImage") {
+        if ((await db("session", { hash: hash(cookie + secret) })).denied)
+          return reply({ error: "Session expired." }, 401);
+        try {
+          const source = sharp(Buffer.from(String(p.data), "base64"), {
+            limitInputPixels: 16000000,
+          });
+          const meta = await source.metadata();
+          if (!["jpeg", "png", "webp"].includes(meta.format || ""))
+            throw Error("Invalid image");
+          const compressed = await source
+            .rotate()
+            .resize({
+              width: 1400,
+              height: 1400,
+              fit: "inside",
+              withoutEnlargement: true,
+            })
+            .flatten({ background: "#ffffff" })
+            .jpeg({ quality: 74 })
+            .toBuffer();
+          if (compressed.length > 250000)
+            return reply(
+              { error: "Image is too detailed. Try a smaller image." },
+              400,
+            );
+          p.data = compressed.toString("base64");
+        } catch {
+          return reply(
+            { error: "Choose a valid JPEG, PNG or WebP image." },
+            400,
+          );
+        }
+      }
       const data = await db(action, {
         hash: hash(cookie + secret),
         ...p,
       });
       if (data.denied) return reply({ error: "Session expired." }, 401);
+      if (data.quota)
+        return reply(
+          {
+            error:
+              "Media quota reached. Remove unused photos before uploading more.",
+          },
+          409,
+        );
       if (data.updated === false)
         return reply(
           {
             error:
-              "Update could not be applied. Check the event date and capacity or idea ID.",
+              "Update could not be applied. Check the record, event deadline, capacity or content limit.",
           },
           409,
         );
@@ -213,6 +333,11 @@ export async function POST(
         : reply({ error: "Tracking code not found." }, 404);
     }
     const data = await db(action, p);
+    if (action === "register" && data.invalidAnswers)
+      return reply(
+        { error: "Please answer all required event questions." },
+        400,
+      );
     if (action === "register" && !data.id)
       return reply(
         {

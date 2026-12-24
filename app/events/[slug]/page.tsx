@@ -2,18 +2,18 @@ import { Registration } from "@/components/forms";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarDays, CircleDot, MapPin } from "lucide-react";
-import { events } from "@/lib/content";
+import { publicData } from "@/lib/public-data";
+export const dynamic = "force-dynamic";
 import { EventCard, Notice, SectionHeading } from "@/components/ui";
 type Props = { params: Promise<{ slug: string }> };
-export function generateStaticParams() {
-  return events.map((e) => ({ slug: e.slug }));
-}
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
+  const { events } = await publicData();
   return { title: events.find((e) => e.slug === slug)?.name || "Event" };
 }
 export default async function EventDetails({ params }: Props) {
   const { slug } = await params;
+  const { events } = await publicData();
   const event = events.find((e) => e.slug === slug);
   if (!event) notFound();
   const related = events
@@ -30,13 +30,23 @@ export default async function EventDetails({ params }: Props) {
           <h1 className="display-heading">{event.name}</h1>
           <div className="event-meta">
             <span>
-              <CalendarDays size={19} /> {event.month}
+              <CalendarDays size={19} />{" "}
+              {event.eventDate
+                ? new Date(event.eventDate).toLocaleString("en-IN", {
+                    timeZone: "Asia/Kolkata",
+                  })
+                : event.month}
             </span>
             <span>
-              <MapPin size={19} /> Venue to be announced
+              <MapPin size={19} /> {event.venue || "Venue to be announced"}
             </span>
             <span className="pill">
-              <CircleDot size={13} /> Projected
+              <CircleDot size={13} />{" "}
+              {event.status === "completed"
+                ? "Completed"
+                : event.accepting
+                  ? "Registration open"
+                  : "Projected"}
             </span>
           </div>
         </div>
@@ -44,6 +54,13 @@ export default async function EventDetails({ params }: Props) {
       <section className="section">
         <div className="container detail-grid">
           <div>
+            {event.poster && (
+              <img
+                className="event-poster"
+                src={"/media/" + event.poster}
+                alt={event.name + " poster"}
+              />
+            )}
             <h2>About the event</h2>
             <p className="lead mt-4">{event.description}</p>
             <h2 className="mt-8">Skills to develop</h2>
@@ -54,8 +71,9 @@ export default async function EventDetails({ params }: Props) {
             </div>
             <div className="mt-8">
               <Notice>
-                Exact date, time, venue and participation rules have yet to be
-                confirmed.
+                {event.eventDate && event.venue
+                  ? "Check the event description for participation rules."
+                  : "Unconfirmed details will be announced by the club."}
               </Notice>
             </div>
           </div>
