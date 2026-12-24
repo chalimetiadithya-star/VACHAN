@@ -258,7 +258,7 @@ export async function POST(
         !timingSafeEqual(derived, Buffer.from(digest, "hex")) ||
         !names.split("|").includes(String(p.member))
       )
-        return reply({ error: "Check your name and password." }, 401);
+        return reply({ error: "Check your role and password." }, 401);
       await db("login", { member: p.member, hash: hash(token + secret) });
       const response = reply({ ok: true });
       response.cookies.set("vachan", token, {

@@ -267,9 +267,9 @@ export function CoreForm({ names }: { names: string[] }) {
       }}
     >
       <label>
-        Core member
+        Core member role
         <select required name="member">
-          <option value="">Select your name</option>
+          <option value="">Select your role</option>
           {names.map((n) => (
             <option key={n}>{n}</option>
           ))}
