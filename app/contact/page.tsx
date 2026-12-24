@@ -1,0 +1,5 @@
+import { Instagram, MapPin } from "lucide-react";
+import { club } from "@/lib/content";
+import { PageIntro } from "@/components/ui";
+export const metadata={title:"Contact"};
+export default function Contact(){return <><PageIntro eyebrow="Keep in touch" title="Contact Vachan" description="Connect with the Speakers’ Club of KMIT for club updates, event information and opportunities to get involved."/><section className="section"><div className="container two-grid"><article className="panel"><Instagram size={32} className="gold"/><h2>Official Instagram</h2><p className="muted">Find and follow Vachan at its official profile.</p><a className="button button-gold" href={club.instagram} target="_blank" rel="noopener noreferrer">@vachan.official</a></article><article className="panel"><MapPin size={32} className="gold"/><h2>Our institution</h2><p className="muted">{club.college} (KMIT), Hyderabad, Telangana.</p><p className="muted small">Additional official contact details will be added when provided by the club.</p></article></div></section></>;}
