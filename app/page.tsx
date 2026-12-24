@@ -116,7 +116,7 @@ export default async function Home() {
           />
           <div className="roadmap-preview">
             {events
-              .filter((e) => !e.alternate)
+              .filter((e) => !e.alternate && e.status !== "completed")
               .map((e) => (
                 <Link
                   key={e.slug}
@@ -136,6 +136,30 @@ export default async function Home() {
           </p>
         </div>
       </section>
+      {events.some((e) => e.status === "completed") && (
+        <section className="section section-tinted">
+          <div className="container">
+            <SectionHeading
+              eyebrow="Vachan in action"
+              title="Recent events"
+              description="Explore what our members have organised, with real photographs and highlights."
+              link="/events?view=past"
+              linkText="All past events"
+            />
+            <div className="event-grid">
+              {events
+                .filter((e) => e.status === "completed")
+                .sort((a, b) =>
+                  (b.eventDate || "").localeCompare(a.eventDate || ""),
+                )
+                .slice(0, 3)
+                .map((event) => (
+                  <EventCard key={event.slug} event={event} />
+                ))}
+            </div>
+          </div>
+        </section>
+      )}
       <section className="section section-tinted">
         <div className="container">
           <SectionHeading

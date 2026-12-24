@@ -32,6 +32,10 @@ export type ClubEvent = {
   venue?: string;
   poster?: string | null;
   accepting?: boolean;
+  schedule?: string;
+  participation?: string;
+  highlights?: string[];
+  cover?: string | null;
 };
 
 export const events: ClubEvent[] = [

@@ -80,6 +80,7 @@ const tabs = [
   ["Idea Box", Lightbulb],
   ["Gallery", Images],
   ["Website content", FileText],
+  ["Private reports", FileText],
 ] as const;
 type Tab = (typeof tabs)[number][0];
 type Action = (action: string, payload: object) => Promise<boolean>;
@@ -263,6 +264,12 @@ function EventEditor({
                 .filter(Boolean),
               color: event.color,
               alternate: f.has("alternate"),
+              schedule: get("schedule"),
+              participation: get("participation"),
+              highlights: get("highlights")
+                .split("\n")
+                .map((s) => s.trim())
+                .filter(Boolean),
             },
             questions,
             status: get("status"),
@@ -327,6 +334,32 @@ function EventEditor({
           <input name="venue" maxLength={160} defaultValue={event.venue} />
         </label>
       </div>
+      <div className="admin-fields">
+        <label>
+          Time / schedule note (optional)
+          <input
+            name="schedule"
+            maxLength={100}
+            defaultValue={event.schedule}
+          />
+        </label>
+        <label>
+          Reported participation (optional)
+          <input
+            name="participation"
+            maxLength={100}
+            defaultValue={event.participation}
+          />
+        </label>
+      </div>
+      <label>
+        Event highlights (one per line, up to 8)
+        <textarea
+          name="highlights"
+          rows={4}
+          defaultValue={event.highlights?.join("\n")}
+        />
+      </label>
       <label>
         Description
         <textarea
@@ -894,11 +927,13 @@ const kindLabels = {
 function ContentEditor({
   kind,
   row,
+  events,
   act,
   close,
 }: {
   kind: ContentRow["kind"];
   row?: ContentRow;
+  events: EventRow[];
   act: Action;
   close: () => void;
 }) {
@@ -914,6 +949,7 @@ function ContentEditor({
             kind,
             title: f.get("title"),
             body: f.get("body"),
+            eventSlug: kind === "album" ? f.get("eventSlug") || null : null,
           })
         )
           close();
@@ -940,6 +976,21 @@ function ContentEditor({
           defaultValue={row?.body}
         />
       </label>
+      {kind === "album" && (
+        <label>
+          Linked event (optional)
+          <select name="eventSlug" defaultValue={row?.event_slug || ""}>
+            <option value="">Standalone album</option>
+            {events
+              .filter((e) => !e.archived || e.slug === row?.event_slug)
+              .map((e) => (
+                <option value={e.slug} key={e.slug}>
+                  {e.name}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
       <p className="muted small">
         Published immediately on the public website. Include only approved
         public information.
@@ -1009,6 +1060,7 @@ function Content({
         <ContentEditor
           key={edit === "new" ? "new" : edit.id}
           kind={kind}
+          events={data.events}
           row={edit === "new" ? undefined : edit}
           act={act}
           close={() => setEdit(null)}
@@ -1075,6 +1127,86 @@ function Content({
                 />
               </>
             )}
+          </article>
+        ))
+      )}
+    </>
+  );
+}
+type ReportRow = {
+  id: string;
+  title: string;
+  filename: string;
+  bytes: number;
+  created_at: string;
+};
+function Reports() {
+  const [reports, setReports] = useState<ReportRow[]>([]),
+    [status, setStatus] = useState("Loading private reports…"),
+    [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    const r = await send("listReports");
+    setReports(r.reports || []);
+    setStatus(r.error || "");
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  async function download(id: string) {
+    setBusy(true);
+    setStatus("");
+    try {
+      const r = await send("reportDownload", { id });
+      if (r.error) throw Error(r.error);
+      const data = Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0));
+      const blob = new Blob([data], {
+        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      });
+      const href = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = href;
+      a.download = r.filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(href), 1000);
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : "Download failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <div className="admin-section-head">
+        <div>
+          <h2>Private reports</h2>
+          <p className="muted">
+            Official club documentation. Only signed-in core members can list or
+            download reports.
+          </p>
+        </div>
+        <Btn onClick={load}>
+          <RefreshCw size={16} /> Refresh
+        </Btn>
+      </div>
+      {status && <p role="status">{status}</p>}
+      {!status && !reports.length ? (
+        <Empty>No private reports yet.</Empty>
+      ) : (
+        reports.map((r) => (
+          <article className="admin-panel admin-section-head" key={r.id}>
+            <div>
+              <p className="eyebrow">
+                <ShieldCheck size={16} /> Core only
+              </p>
+              <h3>{r.title}</h3>
+              <p className="muted small">
+                Word document · {(r.bytes / 1000000).toFixed(2)} MB
+              </p>
+            </div>
+            <Btn disabled={busy} onClick={() => void download(r.id)}>
+              <Download size={16} />
+              {busy ? "Downloading…" : "Download report"}
+            </Btn>
           </article>
         ))
       )}
@@ -1290,6 +1422,8 @@ export function Dashboard() {
             <Participants data={data} act={act} />
           ) : tab === "Idea Box" ? (
             <Ideas act={act} />
+          ) : tab === "Private reports" ? (
+            <Reports />
           ) : tab === "Gallery" ? (
             <Content key="gallery" data={data} act={act} gallery />
           ) : (

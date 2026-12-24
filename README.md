@@ -43,6 +43,7 @@ npm run test:db
 npm run test:api
 npm run typecheck
 npm run build
+npm run test:http
 npx playwright install chromium
 npm run test:e2e
 ```
@@ -56,11 +57,11 @@ Playwright checks 20 public routes at 360, 390, 768, 1024, 1440 and 1920 pixels,
 - No fictional team names, past event dates, participant counts or event photos have been added.
 - Registration, Idea Box tracking, core session authentication and administrative API operations are implemented. The connected Supabase project has the migration applied; the running website still needs server-only environment variables before it can use it. Events remain closed until approved dates and capacities are configured.
 - Student/member browsing remains public without login. Core members share an administrator password and select an unverified name label.
-- The core dashboard now supports event editing, custom questions, participant operations, CSV export, idea review, editable public content, and compressed public media. Private report/document storage and deployment remain upcoming.
+- The core dashboard now supports event editing, custom questions, participant operations, CSV export, idea review, editable public content, and compressed public media. Private core-only report downloads and genuine event archive are implemented; production deployment remains upcoming.
 - No paid resources or public website deployments were created.
 
 Read [Phase 5 setup and verification](docs/PHASE5.md) for the database structure, security model and environment configuration.
 
 ## Next phase
 
-Phase 7: full multi-device integration testing and security review; Phase 8: runtime setup and deployment. See [Phase 6 dashboard and setup](docs/PHASE6.md). Never add service secrets to source control.
+Phase 7: event archive and security/HTTP testing complete; browser visual testing remains pending until a browser or deployed preview is available. Phase 8: runtime setup and deployment. Read [Phase 7 archive and QA](docs/PHASE7.md). See [Phase 6 dashboard and setup](docs/PHASE6.md). Never add service secrets to source control.

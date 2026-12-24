@@ -3,7 +3,12 @@ import { EventBrowser } from "@/components/event-browser";
 export const metadata = { title: "Events" };
 import { publicData } from "@/lib/public-data";
 export const dynamic = "force-dynamic";
-export default async function EventsPage() {
+export default async function EventsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string }>;
+}) {
+  const { view } = await searchParams;
   const { events } = await publicData();
   return (
     <>
@@ -15,10 +20,13 @@ export default async function EventsPage() {
       <section className="section">
         <div className="container">
           <Notice>
-            Dates and registration status are subject to official announcements.
-            These events come from the supplied projected plan.
+            Completed events are drawn from the club report. Future dates and
+            registration availability are subject to official announcements.
           </Notice>
-          <EventBrowser events={events} />
+          <EventBrowser
+            events={events}
+            initialView={view === "past" || view === "projected" ? view : "all"}
+          />
         </div>
       </section>
     </>

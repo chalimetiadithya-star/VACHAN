@@ -1,17 +1,15 @@
 import { PGlite } from "@electric-sql/pglite";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import assert from "node:assert/strict";
 const db = new PGlite();
 try {
   await db.exec(
     "create role anon; create role authenticated; create role service_role bypassrls;",
   );
-  await db.exec(
-    readFileSync("supabase/migrations/202612250001_vachan.sql", "utf8"),
-  );
-  await db.exec(
-    readFileSync("supabase/migrations/202612250002_core_dashboard.sql", "utf8"),
-  );
+  for (const name of readdirSync("supabase/migrations")
+    .filter((f) => f.endsWith(".sql"))
+    .sort())
+    await db.exec(readFileSync("supabase/migrations/" + name, "utf8"));
   await db.exec("set role service_role");
   const run = async (op, p = {}) =>
     (
@@ -117,9 +115,11 @@ try {
   await db.exec("reset role; set role anon");
   await assert.rejects(run("session"));
   await assert.rejects(db.query("select * from vachan.registrations"));
+  await assert.rejects(db.query("select * from vachan.reports"));
   await db.exec("reset role; set role authenticated");
   await assert.rejects(run("session"));
   await assert.rejects(db.query("select * from vachan.ideas"));
+  await assert.rejects(db.query("select * from vachan.reports"));
   console.log(
     "Database tests passed: capacity, deduplication, ideas, admin operations, sessions, rate limiting and private data isolation",
   );

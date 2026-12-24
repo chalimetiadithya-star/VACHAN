@@ -68,6 +68,9 @@ for (const width of [360, 768, 1440])
           },
         }),
       );
+      await page.route("**/api/listReports", (route) =>
+        route.fulfill({ json: { reports: [] } }),
+      );
       await page.goto("/core/dashboard");
       const nav = page.getByRole("navigation", { name: "Dashboard sections" });
       for (const name of [
@@ -77,6 +80,7 @@ for (const width of [360, 768, 1440])
         "Idea Box",
         "Gallery",
         "Website content",
+        "Private reports",
       ]) {
         await nav.getByRole("button", { name, exact: true }).click();
         await expect(

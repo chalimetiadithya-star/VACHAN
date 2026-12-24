@@ -27,6 +27,8 @@ const protectedActions = new Set([
   "deleteContent",
   "uploadImage",
   "deleteImage",
+  "listReports",
+  "reportDownload",
 ]);
 const code = z.string().regex(/^[a-f0-9]{48}$/);
 const offset = z.number().int().min(0).max(100000).optional();
@@ -75,6 +77,9 @@ const schema = {
         skills: z.array(text(60)).max(8),
         color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
         alternate: z.boolean().optional(),
+        schedule: z.string().trim().max(100).optional(),
+        participation: z.string().trim().max(100).optional(),
+        highlights: z.array(text(300)).max(8).optional(),
       }),
       status: z.enum(["projected", "completed"]),
       eventDate: date,
@@ -101,12 +106,17 @@ const schema = {
     id: z.uuid(),
     operation: z.enum(["attend", "unattend", "cancel"]),
   }),
-  saveContent: z.object({
-    id: z.uuid().optional(),
-    kind: z.enum(["announcement", "team", "achievement", "album"]),
-    title: text(160),
-    body: z.string().trim().max(3000),
-  }),
+  listReports: z.object({}),
+  reportDownload: z.object({ id: z.uuid() }),
+  saveContent: z
+    .object({
+      id: z.uuid().optional(),
+      kind: z.enum(["announcement", "team", "achievement", "album"]),
+      title: text(160),
+      body: z.string().trim().max(3000),
+      eventSlug: slug.nullable().optional(),
+    })
+    .refine((p) => !p.eventSlug || p.kind === "album"),
   deleteContent: z.object({ id: z.uuid() }),
   uploadImage: z
     .object({
@@ -302,6 +312,7 @@ export async function POST(
         ...p,
       });
       if (data.denied) return reply({ error: "Session expired." }, 401);
+      if (data.missing) return reply({ error: "Report not found." }, 404);
       if (data.quota)
         return reply(
           {

@@ -3,17 +3,24 @@ import { useMemo, useState } from "react";
 import { Search, CalendarX } from "lucide-react";
 import { categories, type ClubEvent } from "@/lib/content";
 import { EventCard, EmptyState } from "./ui";
-export function EventBrowser({ events }: { events: ClubEvent[] }) {
+export function EventBrowser({
+  events,
+  initialView = "all",
+}: {
+  events: ClubEvent[];
+  initialView?: "all" | "projected" | "past";
+}) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All categories");
-  const [view, setView] = useState<"projected" | "past">("projected");
+  const [view, setView] = useState<"all" | "projected" | "past">(initialView);
   const filtered = useMemo(
     () =>
       events.filter(
         (e) =>
-          (view === "past"
-            ? e.status === "completed"
-            : e.status !== "completed") &&
+          (view === "all" ||
+            (view === "past"
+              ? e.status === "completed"
+              : e.status !== "completed")) &&
           (category === "All categories" || e.category === category) &&
           [e.name, e.month, e.description, e.category]
             .join(" ")
@@ -26,6 +33,13 @@ export function EventBrowser({ events }: { events: ClubEvent[] }) {
     <>
       <div className="filter-bar">
         <div className="segmented" aria-label="Event archive">
+          <button
+            type="button"
+            aria-pressed={view === "all"}
+            onClick={() => setView("all")}
+          >
+            All events
+          </button>
           <button
             type="button"
             aria-pressed={view === "projected"}
@@ -79,17 +93,17 @@ export function EventBrowser({ events }: { events: ClubEvent[] }) {
         <EmptyState
           icon={<CalendarX size={30} />}
           heading={
-            view === "past"
+            view === "past" && !events.some((e) => e.status === "completed")
               ? "The event archive is waiting for club records"
               : "No matching events"
           }
           description={
-            view === "past"
-              ? "Completed event details, photos and reports will appear once the core team adds them."
+            view === "past" && !events.some((e) => e.status === "completed")
+              ? "Completed event details and photos will appear once the core team adds them."
               : "Try another search or choose a different category."
           }
         >
-          {view === "projected" && (
+          {(query || category !== "All categories") && (
             <button
               className="button button-outline"
               onClick={() => {

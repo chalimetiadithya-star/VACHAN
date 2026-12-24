@@ -1,5 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { scryptSync } from "node:crypto";
 import assert from "node:assert/strict";
 import sharp from "sharp";
@@ -12,14 +12,12 @@ async function main() {
     await db.exec(
       "create role anon;create role authenticated;create role service_role bypassrls;",
     );
+    for (const name of readdirSync("supabase/migrations")
+      .filter((f) => f.endsWith(".sql"))
+      .sort())
+      await db.exec(readFileSync("supabase/migrations/" + name, "utf8"));
     await db.exec(
-      readFileSync("supabase/migrations/202612250001_vachan.sql", "utf8"),
-    );
-    await db.exec(
-      readFileSync(
-        "supabase/migrations/202612250002_core_dashboard.sql",
-        "utf8",
-      ),
+      "insert into vachan.reports(report_key,title,filename,data,ready) values('synthetic','Private synthetic report','test.docx',decode('504b0304','hex'),true)",
     );
     await db.exec("set role service_role");
     const salt = "00".repeat(16),
@@ -150,6 +148,45 @@ async function main() {
     assert.equal(dash.events.length, 8);
     assert.equal(dash.colleges, 1);
     assert.equal(dash.registrations, 1);
+
+    assert.equal((await call("listReports", {})).status, 401);
+    const reports = await call("listReports", {}, cookie);
+    assert.equal(reports.status, 200);
+    assert.equal(reports.data.reports.length, 1);
+    assert.equal(reports.data.reports[0].data, undefined);
+    const reportID = reports.data.reports[0].id;
+    assert.equal((await call("reportDownload", { id: reportID })).status, 401);
+    assert.equal(
+      (await call("reportDownload", { id: reportID }, "vachan=invalid")).status,
+      401,
+    );
+    const file = await call("reportDownload", { id: reportID }, cookie);
+    assert.equal(file.status, 200);
+    assert.equal(
+      Buffer.from(file.data.data, "base64").toString("hex"),
+      "504b0304",
+    );
+    assert.equal(
+      (
+        await call(
+          "reportDownload",
+          { id: reportID },
+          cookie,
+          "https://foreign.invalid",
+        )
+      ).status,
+      403,
+    );
+    assert.equal(
+      (
+        await call(
+          "reportDownload",
+          { id: "c77f93a6-633c-4ffe-8d10-cc49620c1c9d" },
+          cookie,
+        )
+      ).status,
+      404,
+    );
     const event = {
       slug: "phase6-synthetic",
       content: {
@@ -260,6 +297,37 @@ async function main() {
     const album = (await rpc("publicData")).content.find(
       (c: any) => c.kind === "album",
     );
+    assert.equal(
+      (
+        await call(
+          "saveContent",
+          {
+            kind: "album",
+            title: "Private when archived",
+            body: "Synthetic",
+            eventSlug: event.slug,
+          },
+          cookie,
+        )
+      ).status,
+      200,
+    );
+    const hiddenAlbum = (await call("dashboard", {}, cookie)).data.content.find(
+      (c: any) => c.event_slug === event.slug,
+    );
+    assert.ok(hiddenAlbum);
+    assert.equal(
+      (await rpc("publicData")).content.some(
+        (c: any) => c.id === hiddenAlbum.id,
+      ),
+      false,
+    );
+    assert.equal(
+      JSON.stringify(await rpc("publicData")).includes(
+        "Private synthetic report",
+      ),
+      false,
+    );
     const img = await sharp({
       create: { width: 8, height: 8, channels: 3, background: "#d4af37" },
     })
@@ -281,6 +349,27 @@ async function main() {
       cookie,
     );
     assert.equal(upload.status, 200);
+    const archivedPhoto = await call(
+      "uploadImage",
+      {
+        album: hiddenAlbum.id,
+        caption: "Test hidden",
+        data: img.toString("base64"),
+      },
+      cookie,
+    );
+    assert.equal(archivedPhoto.status, 200);
+    assert.equal(
+      (await rpc("image", { id: archivedPhoto.data.id })).data,
+      null,
+    );
+    assert.equal(
+      (await rpc("publicData")).photos.some(
+        (p: any) => p.id === archivedPhoto.data.id,
+      ),
+      false,
+    );
+
     assert.equal(
       (
         await sharp(
@@ -315,6 +404,10 @@ async function main() {
     );
     assert.equal((await call("logout", {}, cookie)).status, 200);
     assert.equal((await call("session", {}, cookie)).status, 401);
+    assert.equal(
+      (await call("reportDownload", { id: reportID }, cookie)).status,
+      401,
+    );
     console.log(
       "API integration tests passed using isolated PostgreSQL and a test RPC adapter",
     );

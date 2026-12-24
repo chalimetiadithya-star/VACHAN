@@ -74,11 +74,15 @@ export function EventCard({ event }: { event: ClubEvent }) {
               : "Projected"}
         </span>
       </div>
-      {event.poster && (
+      {(event.cover || event.poster) && (
         <img
           className="event-poster"
-          src={"/media/" + event.poster}
-          alt={event.name + " poster"}
+          src={"/media/" + (event.cover || event.poster)}
+          alt={
+            event.cover && event.cover !== event.poster
+              ? event.name + " event photograph"
+              : event.name + " poster"
+          }
           loading="lazy"
         />
       )}

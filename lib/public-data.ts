@@ -5,6 +5,7 @@ export type ContentRow = {
   title: string;
   body: string;
   created_at: string;
+  event_slug?: string | null;
 };
 export type Photo = { id: string; album: string; caption: string };
 export type PublicData = {
@@ -34,7 +35,21 @@ export async function publicData(): Promise<PublicData> {
   if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SECRET_KEY)
     return { events, content: [], photos: [] };
   try {
-    return (await rpc("publicData", {})) as PublicData;
+    const data = (await rpc("publicData", {})) as PublicData;
+    return {
+      ...data,
+      events: data.events.map((event) => ({
+        ...event,
+        cover:
+          data.photos.find((p) =>
+            data.content.some(
+              (c) => c.id === p.album && c.event_slug === event.slug,
+            ),
+          )?.id ||
+          event.poster ||
+          null,
+      })),
+    };
   } catch {
     return { events: [], content: [], photos: [] };
   }

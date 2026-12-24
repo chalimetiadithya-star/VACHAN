@@ -5,7 +5,7 @@ import Link from "next/link";
 import { PageIntro, EmptyState } from "@/components/ui";
 export const metadata = { title: "Gallery" };
 export default async function Gallery() {
-  const { content, photos } = await publicData();
+  const { content, photos, events } = await publicData();
   const items = content.filter((c) => c.kind === "album");
   return (
     <>
@@ -18,14 +18,40 @@ export default async function Gallery() {
         <div className="container">
           {items.length ? (
             <div className="admin-list">
-              {items.map((c) => (
-                <article className="panel" key={c.id}>
-                  <h2>{c.title}</h2>
-                  <p className="admin-pre muted">{c.body}</p>
-                  <div className="public-photo-grid">
-                    {photos
-                      .filter((p) => p.album === c.id)
-                      .map((p) => (
+              {items.map((c) => {
+                const event = events.find((e) => e.slug === c.event_slug);
+                const albumPhotos = photos.filter((p) => p.album === c.id);
+                return (
+                  <article className="panel" key={c.id}>
+                    <h2>{c.title}</h2>
+                    {event && (
+                      <Link
+                        className="text-link"
+                        href={"/events/" + event.slug}
+                      >
+                        View event details
+                      </Link>
+                    )}
+                    <p className="admin-pre muted">{c.body}</p>
+                    <div className="public-photo-grid">
+                      {event?.poster && (
+                        <figure>
+                          <a
+                            href={"/media/" + event.poster}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            <img
+                              className="gallery-poster"
+                              src={"/media/" + event.poster}
+                              alt={event.name + " original poster"}
+                              loading="lazy"
+                            />
+                          </a>
+                          <figcaption>Original event poster</figcaption>
+                        </figure>
+                      )}
+                      {albumPhotos.map((p) => (
                         <figure key={p.id}>
                           <a
                             href={"/media/" + p.id}
@@ -41,9 +67,15 @@ export default async function Gallery() {
                           <figcaption>{p.caption}</figcaption>
                         </figure>
                       ))}
-                  </div>
-                </article>
-              ))}
+                    </div>
+                    {!albumPhotos.length && !event?.poster && (
+                      <p className="muted">
+                        Photographs have not been supplied for this event.
+                      </p>
+                    )}
+                  </article>
+                );
+              })}
             </div>
           ) : (
             <EmptyState

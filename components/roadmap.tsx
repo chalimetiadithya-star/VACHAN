@@ -6,7 +6,7 @@ import { type ClubEvent } from "@/lib/content";
 import { EventCard } from "./ui";
 export function Roadmap({ events }: { events: ClubEvent[] }) {
   const [view, setView] = useState<"timeline" | "calendar">("timeline");
-  const main = events.filter((e) => !e.alternate);
+  const main = events.filter((e) => !e.alternate && e.status !== "completed");
   return (
     <>
       <div className="roadmap-toolbar">
@@ -76,7 +76,7 @@ export function Roadmap({ events }: { events: ClubEvent[] }) {
       <h2 className="mb-5 mt-12">Alternate activities</h2>
       <div className="event-grid">
         {events
-          .filter((e) => e.alternate)
+          .filter((e) => e.alternate && e.status !== "completed")
           .map((e) => (
             <EventCard key={e.slug} event={e} />
           ))}
